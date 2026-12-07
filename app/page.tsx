@@ -5,6 +5,7 @@ import {
   ChevronRight,
   FileText,
   FolderUp,
+  GraduationCap,
   Menu,
   MessageSquarePlus,
   Send,
@@ -18,6 +19,7 @@ import { useDropzone, type DropEvent } from 'react-dropzone';
 import ReactMarkdown from 'react-markdown';
 import DocumentTree from './components/DocumentTree';
 import PasswordGate from './components/PasswordGate';
+import Quiz from './components/Quiz';
 import SetupDiagnostics from './components/SetupDiagnostics';
 import SettingsModal, { loadSettings } from './components/SettingsModal';
 import type {
@@ -28,6 +30,8 @@ import type {
   DocumentsResponse,
   ExtractResponse,
   Message,
+  QuizQuestion,
+  QuizResponse,
   UploadResponse,
 } from './types';
 import { DEFAULT_SETTINGS } from './types';
@@ -142,6 +146,10 @@ export default function Home() {
   const [diagnostics, setDiagnostics] = useState<DiagnosticsResult | null>(null);
   const [settings, setSettings] = useState<ChatSettings>(DEFAULT_SETTINGS);
   const [expandedSources, setExpandedSources] = useState<Set<number>>(new Set());
+  // The quiz on screen in place of the chat: 'loading' while it's being written.
+  const [quiz, setQuiz] = useState<QuizQuestion[] | 'loading' | null>(null);
+  // Counts quiz requests, so a reply that arrives after the quiz was closed is ignored.
+  const quizRequestRef = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
   // The latest lists, for code that reads them after an await or from a callback made
@@ -257,6 +265,7 @@ export default function Home() {
     const scope = retrievalScope(selectedDocIds, documents.map((d) => d.id), documentsLoaded);
     if (scope === null) return;
 
+    closeQuiz();
     const userMessage = input.trim();
     setInput('');
     setMessages((prev) => [...prev, { role: 'user', content: userMessage }]);
@@ -302,6 +311,38 @@ export default function Home() {
       ]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const closeQuiz = () => {
+    quizRequestRef.current += 1;
+    setQuiz(null);
+  };
+
+  // Quiz on the ticked documents; whatever is typed in the box is the topic.
+  const startQuiz = async () => {
+    const scope = retrievalScope(selectedDocIds, documents.map((d) => d.id), documentsLoaded);
+    if (scope === null) return;
+
+    const request = ++quizRequestRef.current;
+    setQuiz('loading');
+    setError(null);
+    try {
+      const res = await fetch('/api/backend/quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: input, document_ids: scope, chat_model: settings.chat_model }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Failed to create a quiz');
+      }
+      const data: QuizResponse = await res.json();
+      if (request === quizRequestRef.current) setQuiz(data.questions);
+    } catch (err) {
+      if (request !== quizRequestRef.current) return;
+      setQuiz(null);
+      setError(err instanceof Error ? err.message : 'Failed to create a quiz');
     }
   };
 
@@ -672,6 +713,7 @@ export default function Home() {
     if (messages.length > 0 && !confirm('Start a new chat? Current conversation will be cleared.')) {
       return;
     }
+    closeQuiz();
     setMessages([]);
     setInput('');
     setError(null);
@@ -844,7 +886,7 @@ export default function Home() {
               onMouseDown={handleMouseDown}
               className="absolute top-0 right-0 w-1 h-full cursor-col-resize hover:bg-columbia-400 transition-colors group"
               style={{
-                backgroundColor: isResizing ? '#93c5fd' : 'transparent'
+                backgroundColor: isResizing ? '#B9D9EB' : 'transparent'
               }}
             >
               <div className="absolute top-0 right-0 w-1 h-full group-hover:w-1 group-hover:bg-columbia-500" />
@@ -855,23 +897,23 @@ export default function Home() {
         {/* Main Chat Area */}
         <main className="flex-1 flex flex-col min-w-0">
           {/* Header */}
-          <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-4 flex items-center gap-4">
+          <header className="bg-columbia-200 border-b border-columbia-300 px-4 sm:px-6 py-4 flex items-center gap-4">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              className="p-2 hover:bg-columbia-100 rounded-lg transition-colors"
               title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
             >
-              <Menu className="w-5 h-5 text-slate-600" />
+              <Menu className="w-5 h-5 text-columbia-600" />
             </button>
             <div className="flex-1">
-              <h1 className="text-xl font-semibold text-slate-800">MBA Copilot</h1>
+              <h1 className="text-xl font-semibold text-columbia-600">Thomas&apos;s MBA Copilot</h1>
               <div className="flex items-center gap-3">
-                <p className="text-sm text-slate-500 hidden sm:block">
+                <p className="text-sm text-columbia-700 hidden sm:block">
                   Searching {searchScope}
                 </p>
                 {messages.length > 0 && (
                   <div className="hidden sm:flex items-center gap-2">
-                    <div className="w-32 h-2 bg-slate-200 rounded-full overflow-hidden">
+                    <div className="w-32 h-2 bg-white rounded-full overflow-hidden">
                       <div
                         className={`h-full transition-all duration-300 ${
                           tokenStats.percentage > 80
@@ -886,10 +928,10 @@ export default function Home() {
                     <span
                       className={`text-xs font-medium ${
                         tokenStats.percentage > 80
-                          ? 'text-red-600'
+                          ? 'text-red-700'
                           : tokenStats.percentage > 50
-                          ? 'text-yellow-600'
-                          : 'text-slate-500'
+                          ? 'text-yellow-800'
+                          : 'text-columbia-700'
                       }`}
                       title={`${tokenStats.totalTokens.toLocaleString()} / ${tokenStats.contextLimit.toLocaleString()} tokens`}
                     >
@@ -901,27 +943,30 @@ export default function Home() {
             </div>
             <button
               onClick={handleNewChat}
-              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              className="p-2 hover:bg-columbia-100 rounded-lg transition-colors"
               title="New Chat"
             >
-              <MessageSquarePlus className="w-5 h-5 text-slate-600" />
+              <MessageSquarePlus className="w-5 h-5 text-columbia-600" />
             </button>
             <button
               onClick={() => setSettingsOpen(true)}
-              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              className="p-2 hover:bg-columbia-100 rounded-lg transition-colors"
               title="Settings"
             >
-              <Settings className="w-5 h-5 text-slate-600" />
+              <Settings className="w-5 h-5 text-columbia-600" />
             </button>
           </header>
 
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-            {messages.length === 0 ? (
+            {quiz ? (
+              // The key starts each new quiz with no options picked.
+              <Quiz key={quiz === 'loading' ? 'loading' : 'ready'} questions={quiz} onClose={closeQuiz} />
+            ) : messages.length === 0 ? (
               <div className="max-w-2xl mx-auto text-center py-8 sm:py-12">
                 <Sparkles className="w-12 h-12 mx-auto mb-4 text-columbia-500" />
                 <h2 className="text-2xl font-semibold text-slate-800 mb-2">
-                  Welcome to MBA Copilot
+                  Welcome to Thomas&apos;s MBA Copilot
                 </h2>
                 <p className="text-slate-600 mb-8">
                   Upload your course materials and ask questions. I&apos;ll help you understand
@@ -1054,6 +1099,18 @@ export default function Home() {
                 title={documentsLoaded ? 'Send message' : 'Waiting for your documents to load'}
               >
                 <Send className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={startQuiz}
+                disabled={
+                  quiz === 'loading' || isLoading || documents.length === 0 || selectedDocIds.length === 0
+                }
+                className="flex items-center gap-2 px-4 py-3 bg-columbia-200 text-columbia-600 font-medium rounded-xl hover:bg-columbia-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+                title="Quiz me on the ticked documents. Type a topic first to focus it."
+              >
+                <GraduationCap className="w-5 h-5" />
+                <span className="hidden sm:inline">Quiz me</span>
               </button>
             </form>
           </div>

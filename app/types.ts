@@ -34,6 +34,18 @@ export interface ChatResponse {
   weak_matches?: boolean;
 }
 
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+  answer: number; // Position of the correct option
+  explanation: string;
+  source: string; // Filename of the document the question comes from
+}
+
+export interface QuizResponse {
+  questions: QuizQuestion[];
+}
+
 export interface UploadResponse {
   success: boolean;
   document_id: string;

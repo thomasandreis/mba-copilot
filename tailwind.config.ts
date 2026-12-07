@@ -8,17 +8,18 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // Columbia blue is 200, navy is 600.
         columbia: {
-          50: '#f0f7ff',
-          100: '#e0efff',
-          200: '#b9dfff',
-          300: '#7cc4ff',
-          400: '#36a5ff',
-          500: '#0c87f2',
-          600: '#006fcf',
-          700: '#0058a7',
-          800: '#004a8a',
-          900: '#003d72',
+          50: '#eef6fb',
+          100: '#dcedf6',
+          200: '#B9D9EB',
+          300: '#8fc0de',
+          400: '#5a9cc7',
+          500: '#2f6fa3',
+          600: '#0B2D5B',
+          700: '#082246',
+          800: '#071c3a',
+          900: '#05142a',
         },
       },
     },
